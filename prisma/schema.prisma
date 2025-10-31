@@ -1,0 +1,113 @@
+// Prisma schema for WhatsApp CRM
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  contacts      Contact[]
+  messages      Message[]
+  campaigns     Campaign[]
+  autoResponses AutoResponse[]
+}
+
+model Contact {
+  id          String   @id @default(cuid())
+  phone       String
+  name        String?
+  email       String?
+  tags        String?  // Stored as JSON string for SQLite compatibility
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    Message[]
+  
+  @@unique([userId, phone])
+  @@index([userId])
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  content     String
+  direction   String   // 'inbound' or 'outbound'
+  status      String   // 'sent', 'delivered', 'read', 'failed'
+  sentAt      DateTime @default(now())
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  contactId   String
+  contact     Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  
+  @@index([userId])
+  @@index([contactId])
+  @@index([campaignId])
+}
+
+model Campaign {
+  id              String   @id @default(cuid())
+  name            String
+  message         String
+  status          String   // 'draft', 'scheduled', 'sending', 'completed', 'failed'
+  scheduledAt     DateTime?
+  completedAt     DateTime?
+  totalSent       Int      @default(0)
+  totalFailed     Int      @default(0)
+  useTemplate     Boolean  @default(false)  // Whether to use WhatsApp template
+  templateName    String?  // WhatsApp template name (e.g., 'welcome_message')
+  templateLanguage String? @default("en")   // Template language code
+  templateParams  String?  // JSON string of template parameters for personalization
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  messages    Message[]
+  
+  @@index([userId])
+}
+
+model AutoResponse {
+  id          String   @id @default(cuid())
+  trigger     String   // keyword or pattern to match
+  response    String   // the response to send
+  isActive    Boolean  @default(true)
+  matchType   String   @default("contains") // 'exact', 'contains', 'starts_with', 'ends_with'
+  priority    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+}
+
+model WhatsAppSession {
+  id          String   @id @default(cuid())
+  isConnected Boolean  @default(false)
+  qrCode      String?
+  lastSync    DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+

@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: whatsapp_crm_db
+    environment:
+      POSTGRES_USER: whatsapp_user
+      POSTGRES_PASSWORD: whatsapp_password
+      POSTGRES_DB: whatsapp_crm
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U whatsapp_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: whatsapp_crm_app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://whatsapp_user:whatsapp_password@postgres:5432/whatsapp_crm
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      WHATSAPP_SESSION_PATH: /app/.wwebjs_auth
+    ports:
+      - "3000:3000"
+    volumes:
+      - whatsapp_session:/app/.wwebjs_auth
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  whatsapp_session:
+
